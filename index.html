@@ -305,6 +305,31 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   #studio .beam { display: none; }
 }
+
+/* ---- Tightened look (v1.1) ---- */
+/* Host caption: a crisp velvet nameplate sized to its words, not a bar that fades across the screen. */
+.host .cap { flex: 0 1 auto; max-width: min(100%, 880px); background: linear-gradient(180deg, #a3244e, #7b1838);
+  border: 1px solid rgba(255,207,92,.35); border-left: 4px solid var(--bulb); border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12); padding: 8px 16px; line-height: 1.3; }
+.host .mic { box-shadow: 0 0 0 3px var(--velvet), 0 0 0 5px rgba(255,207,92,.55), 0 0 18px rgba(255,207,92,.35); }
+/* Segmented buttons: label on top, small note below, never wrapping mid-phrase. */
+.seg button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1.15; padding: 9px 10px; white-space: nowrap; }
+.seg button small { font-size: 11px; font-weight: 500; opacity: .7; }
+.seg button + button { border-left: 1px solid rgba(255,255,255,.12); }
+/* Board: tidier headers and squarer, sharper cards. */
+.cat { border-radius: 8px; border-width: 1px; border-color: #3d5679; box-shadow: inset 0 0 18px rgba(0,0,0,.5), 0 2px 0 rgba(0,0,0,.35);
+  font-size: clamp(11px, 1.8vw, 16px); letter-spacing: .04em; text-transform: uppercase; }
+.tile { border-radius: 5px; letter-spacing: .02em; box-shadow: 0 4px 10px rgba(0,0,0,.45), inset 0 -3px 0 var(--paper-edge), inset 0 0 0 1px rgba(0,0,0,.06); }
+.tile.used { box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+/* Easel: a slimmer wooden frame with a clean inner edge. */
+.easel { box-shadow: 0 0 0 6px #3b2a1c, 0 0 0 8px #1c130d, 0 18px 48px rgba(0,0,0,.6), 0 0 70px rgba(255,243,196,.10); }
+.easel::before, .easel::after { width: 56px; height: 18px; top: -9px; opacity: .92; }
+/* Clue header and buzzers: clearer type, better contrast. */
+.clue-head { gap: 12px; }
+.buzzer { border-radius: 16px; border: 1px solid rgba(255,255,255,.07); }
+.buzzer .bn b { letter-spacing: .01em; }
+.buzzer .bn span { color: rgba(240,234,214,.78); }
+.buzzer.bot { opacity: .9; }
 </style>
 </head><body>
 <div id="studio" aria-hidden="true"><div class="floor"></div><div class="beam l"></div><div class="beam r"></div><div class="beam c"></div></div>
@@ -2053,22 +2078,55 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
     if (say !== false) speak(text);
   }
   var voice = null;
+  // The host is a deep, rumbling British showman. Pick the richest UK male voice the device has,
+  // preferring Premium/Enhanced/Natural downloads, and never the novelty voices.
+  var NOVELTY = /(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Fred|Good News|Hysterical|Jester|Junior|Organ|Pipe Organ|Princess|Ralph|Superstar|Trinoids|Whisper|Wobble|Zarvox|Grandpa|Grandma|Rocko|Eddy|Flo|Reed|Sandy|Shelley)/i;
+  var UK_MALE = /(Daniel|Arthur|Oliver|Jamie|George|Ryan|Thomas|Alfie|Elliot|Ethan|Noah|Brian|UK English Male)/i;
+  var FEMALE = /(Kate|Serena|Martha|Stephanie|Libby|Sonia|Maisie|Hazel|Susan|Bella|Abbi|Hollie|Olivia|Mia|Amy|Emma|Samantha|Karen|Moira|Tessa|Fiona|Victoria|Allison|Ava|Zoe|Nicky|Female)/i;
+  var DEEP_MALE = /(Aaron|Alex|Tom|Evan|Nathan|Guy|Davis|Tony|Christopher|Lee|Gordon|Male)/i;
+  function scoreVoice(v) {
+    var n = v.name || '', lang = (v.lang || '').replace('_', '-');
+    if (!/^en(-|$)/i.test(lang)) return -1e9;
+    if (NOVELTY.test(n)) return -1e6;
+    var sc = 0;
+    if (/en-GB/i.test(lang)) sc += 60; else if (/en-(AU|IE|NZ|ZA)/i.test(lang)) sc += 20;
+    if (UK_MALE.test(n)) sc += 40; else if (DEEP_MALE.test(n)) sc += 15;
+    if (FEMALE.test(n)) sc -= 80;
+    if (/Premium/i.test(n)) sc += 30; else if (/Natural|Neural/i.test(n)) sc += 28; else if (/Enhanced/i.test(n)) sc += 22;
+    if (/Daniel|Arthur/i.test(n)) sc += 6;
+    if (v.localService) sc += 2;
+    return sc;
+  }
   function pickVoice() {
     try {
-      var vs = window.speechSynthesis.getVoices().filter(function (v) { return /^en(-|_|$)/i.test(v.lang); });
-      voice = vs.filter(function (v) { return /en-US/i.test(v.lang) && /(Alex|Aaron|Fred|Daniel|Google US|Samantha)/.test(v.name); })[0] || vs.filter(function (v) { return /en-US/i.test(v.lang); })[0] || vs[0] || null;
+      var vs = window.speechSynthesis.getVoices().slice().sort(function (a, b) { return scoreVoice(b) - scoreVoice(a); });
+      voice = (vs[0] && scoreVoice(vs[0]) > -1e5) ? vs[0] : null;
     } catch (e) { voice = null; }
   }
   try { if (window.speechSynthesis) { pickVoice(); window.speechSynthesis.onvoiceschanged = pickVoice; } } catch (e) { /* none */ }
+  function hostTone() {
+    // Lower and slower for gravitas; voices with a natural low register need less pitch drop.
+    var n = voice ? voice.name : '';
+    var pitch = /Natural|Neural|Google/i.test(n) ? 0.78 : 0.66;
+    return { rate: 0.86, pitch: pitch };
+  }
   function speak(text) {
     if (!prefs.voice || !prefs.sound) return;
     try {
       var ss = window.speechSynthesis; if (!ss || !window.SpeechSynthesisUtterance) return;
       ss.cancel();
-      var u = new SpeechSynthesisUtterance(text.replace(/&/g, ' and '));
-      if (voice) u.voice = voice;
-      u.rate = 1.08; u.pitch = 1.02; u.volume = 0.95;
-      ss.speak(u);
+      if (!voice) pickVoice();
+      var tone = hostTone();
+      // One utterance per sentence gives the host a beat between sentences, like a showman milking the moment.
+      var clean = String(text).replace(/&/g, ' and ').replace(/\s+/g, ' ').trim();
+      var parts = clean.match(/[^.!?\u2026]+[.!?\u2026]*\s*/g) || [clean];
+      parts.forEach(function (part) {
+        part = part.trim(); if (!part) return;
+        var u = new SpeechSynthesisUtterance(part);
+        if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = 'en-GB'; }
+        u.rate = tone.rate; u.pitch = tone.pitch; u.volume = 1;
+        ss.speak(u);
+      });
     } catch (e) { /* speech unavailable */ }
   }
   function hush() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* none */ } }
@@ -2190,7 +2248,7 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
       '</div></div><div class="setup-grid">' + prefs.teams.map(teamCard).join('') + '</div>' +
       '<div class="panel opts">' +
       '<div><h3 class="label">TEAMS</h3><div class="seg" style="min-width:120px">' + [3, 4].map(function (k) { return '<button data-act="nteams" data-n="' + k + '" aria-pressed="' + (n === k) + '">' + k + '</button>'; }).join('') + '</div></div>' +
-      '<div><h3 class="label">GAME LENGTH</h3><div class="seg">' + Object.keys(LENGTHS).map(function (k) { return '<button data-act="len" data-k="' + k + '" aria-pressed="' + (prefs.length === k) + '">' + LENGTHS[k].label + ' <small>(' + LENGTHS[k].note + ')</small></button>'; }).join('') + '</div></div>' +
+      '<div><h3 class="label">GAME LENGTH</h3><div class="seg">' + Object.keys(LENGTHS).map(function (k) { return '<button data-act="len" data-k="' + k + '" aria-pressed="' + (prefs.length === k) + '">' + '<b>' + LENGTHS[k].label + '</b><small>' + LENGTHS[k].note + '</small></button>'; }).join('') + '</div></div>' +
       '</div><div class="btn-row"><button class="btn" data-act="start">Start the show</button><button class="btn alt" data-act="title">Back</button></div><div style="height:8px"></div></div></div>';
     show(html);
   }
@@ -2292,7 +2350,7 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
         return '<div class="intro-team" style="--tc:' + TEAM_HEX[i] + ';animation-delay:' + (0.4 + i * 0.35) + 's"><b>' + esc(t.name) + '</b><span>' + esc(t.seats.map(function (s) { return s.kind === 'human' ? s.name : s.name + ', ' + LEVEL_LABEL[s.level].toLowerCase() + (s.tag ? ', ' + s.tag : ''); }).join(' · ')) + '</span></div>';
       }).join('') + '</div>' + hostRow() + '<button class="btn" data-act="go">Let\'s play!</button></div>');
     S.play('fanfare');
-    later(function () { host('Good evening and welcome to Sketch Showdown! Tonight: ' + G.teams.map(function (t) { return t.name; }).join(', ') + '.'); }, 900);
+    later(function () { host('Good evening… and welcome… to Sketch Showdown. Tonight, we have: ' + G.teams.map(function (t) { return t.name; }).join(', ') + '.'); }, 900);
   }
   actions.go = function () { S.play('pop'); roundIntro(1); };
 
@@ -2323,7 +2381,7 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
     b.forEach(function (col, ci) { html += '<div class="cat' + (deal ? ' flip' : '') + '" style="grid-column:' + (ci + 1) + ';grid-row:1;animation-delay:' + (ci * 0.12) + 's">' + esc(col.title) + '</div>'; });
     b.forEach(function (col, ci) {
       col.tiles.forEach(function (t, ri) {
-        var rot = ((ci * 7 + ri * 13) % 5 - 2) * 0.6;
+        var rot = ((ci * 7 + ri * 13) % 5 - 2) * 0.25;
         html += '<button class="tile' + (t.used ? ' used' : '') + (deal && !t.used ? ' deal' : '') + '" style="grid-column:' + (ci + 1) + ';grid-row:' + (ri + 2) + ';--rot:' + rot + 'deg;animation-delay:' + (0.3 + ri * 0.08 + ci * 0.05) + 's" data-act="tile" data-c="' + ci + '" data-r="' + ri + '"' + (t.used ? ' disabled aria-label="used"' : ' aria-label="' + esc(col.title) + ' for ' + t.value + '"') + '>' + (t.used ? '' : t.value) + '</button>';
       });
     });
@@ -2368,7 +2426,7 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
     if (t.spot) {
       show(topbar('Spotlight!') + '<div class="announce"><div class="marquee"><h1>SPOTLIGHT!</h1><p>' + esc(G.teams[G.control].name) + ' found a hidden square. Only they can answer, for double.</p></div>' + hostRow() + '</div>');
       document.body.classList.add('hot'); S.play('spotlight');
-      host('Spotlight! ' + G.teams[G.control].name + ', this one is all yours, and it is worth double.');
+      host('The Spotlight! ' + G.teams[G.control].name + ', this one is yours alone… and it is worth double.');
       later(function () { clueScreen(clue, col.title, t.value * 2, { only: G.control, flash: flash, spot: true }); }, 3200);
     } else clueScreen(clue, col.title, t.value, { flash: flash });
   }
@@ -2581,7 +2639,7 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
       if (team.stats.fastest == null || secs < team.stats.fastest) team.stats.fastest = secs;
       if (!G.best || secs < G.best.secs) G.best = { team: team.name, answer: C.clue.answer, secs: secs };
       G.control = i;
-      host(pick(['Yes! ', 'That\'s it! ', 'Nailed it! ', 'Correct! ']) + C.clue.answer + '. ' + w.toLocaleString() + ' points to ' + team.name + '.');
+      host(pick(['Yes! ', 'Splendid! ', 'Quite right! ', 'Correct! ']) + C.clue.answer + '. ' + w.toLocaleString() + ' points to ' + team.name + '.');
       later(afterClue, 3200);
     } else {
       var pen = r10(C.value * 0.25);
@@ -2608,7 +2666,7 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
     if (!C || C.done) return;
     C.done = true; S.pen.stop(); S.play('timeout'); C.draw.finish();
     banner(C.clue.answer, 'THE ANSWER WAS');
-    host(pick(['Time! ', 'Nobody? ', 'Stumped! ']) + 'It was ' + C.clue.answer + '.');
+    host(pick(['Time! ', 'No one? ', 'Stumped! ']) + 'It was ' + C.clue.answer + '.');
     later(afterClue, 3200);
   }
   function afterClue() {
@@ -2686,7 +2744,7 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
     document.body.classList.add('hot');
     var d = makeDrawing(document.getElementById('draw'), F.clue, {});
     S.music.start('think');
-    host('Wagers are locked. Here is your final drawing. Everybody, think!');
+    host('The wagers are locked. Here is your final drawing… Think carefully.');
     var t0 = performance.now(), shownBlanks = false;
     var tick = function (now) {
       var t = (now - t0) / 1000, p = clamp(t / FINAL_DRAW, 0, 1);
@@ -2741,7 +2799,7 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
     var order = G.teams.map(function (t, i) { return i; }).sort(function (a, b) { return F.start[a] - F.start[b]; });
     show(topbar('Final Sketch · The reveal') + '<div class="announce" style="justify-content:flex-start;padding-top:2vh"><div class="marquee"><h1 style="font-size:clamp(24px,5vw,44px)">' + esc(F.clue.answer.toUpperCase()) + '</h1><p>was the final drawing</p></div>' +
       '<div class="final-reveal" id="fr"></div>' + hostRow() + '<div id="frbtn"></div></div>');
-    host('The answer was ' + F.clue.answer + '. Let\'s see what you wrote, starting from the bottom of the board.');
+    host('The answer… was ' + F.clue.answer + '. Now let us see what you wrote, starting from the bottom of the board.');
     S.play('reveal');
     var k = 0;
     function next() {
@@ -2782,7 +2840,7 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
     document.body.classList.add('hot');
     S.play('winner'); later(function () { S.play('applause'); }, 600);
     confetti(ranked[0]);
-    host(tie ? 'We have a tie! What a show. Good night, everybody!' : 'Congratulations, ' + top.name + '! You are tonight\'s Sketch Showdown champions. Good night, everybody!');
+    host(tie ? 'We have a tie! What a show. Good night, everybody!' : 'Congratulations, ' + top.name + '! You are tonight\'s Sketch Showdown champions. Good night… everybody.');
   }
   actions.rematch = function () {
     S.play('pop');
