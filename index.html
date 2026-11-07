@@ -331,6 +331,7 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
 .buzzer .bn span { color: rgba(240,234,214,.78); }
 .buzzer.bot { opacity: .9; }
 .scoreboard { margin-top: 12px; }
+.ver { margin-top: 14px; font-size: 12px; color: var(--chalk-dim); opacity: .75; text-align: center; letter-spacing: .02em; }
 </style>
 </head><body>
 <div id="studio" aria-hidden="true"><div class="floor"></div><div class="beam l"></div><div class="beam r"></div><div class="beam c"></div></div>
@@ -2104,7 +2105,17 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
       voice = (vs[0] && scoreVoice(vs[0]) > -1e5) ? vs[0] : null;
     } catch (e) { voice = null; }
   }
-  try { if (window.speechSynthesis) { pickVoice(); window.speechSynthesis.onvoiceschanged = pickVoice; } } catch (e) { /* none */ }
+  var VERSION = 'v1.2';
+  function showVer() {
+    var el = document.getElementById('ver'); if (!el) return;
+    var vn = 'device default British voice';
+    try { if (!voice) pickVoice(); if (voice) vn = voice.name; } catch (e) { /* none */ }
+    el.textContent = 'Version ' + VERSION + ' \u00b7 Host voice: ' + vn;
+  }
+  function voicesChanged() { pickVoice(); showVer(); }
+  try { if (window.speechSynthesis) { pickVoice(); window.speechSynthesis.onvoiceschanged = voicesChanged; if (window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', voicesChanged); } } catch (e) { /* none */ }
+  // Some iPads only list their voices a moment after the page loads.
+  [400, 1500, 4000].forEach(function (ms) { setTimeout(voicesChanged, ms); });
   function hostTone() {
     // Lower and slower for gravitas; voices with a natural low register need less pitch drop.
     var n = voice ? voice.name : '';
@@ -2116,7 +2127,7 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
     try {
       var ss = window.speechSynthesis; if (!ss || !window.SpeechSynthesisUtterance) return;
       ss.cancel();
-      if (!voice) pickVoice();
+      pickVoice();
       var tone = hostTone();
       // One utterance per sentence gives the host a beat between sentences, like a showman milking the moment.
       var clean = String(text).replace(/&/g, ' and ').replace(/\s+/g, ' ').trim();
@@ -2214,7 +2225,8 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
       '<div class="btn-row"><button class="btn" data-act="newgame">New game</button>' +
       (saved ? '<button class="btn alt" data-act="resume">Resume game</button>' : '') +
       '<button class="btn alt" data-act="howto">How to play</button></div>' +
-      (DECK.length ? '' : '<p class="fine">No drawings are loaded.</p>') + '</div>');
+      (DECK.length ? '' : '<p class="fine">No drawings are loaded.</p>') + '<div class="ver" id="ver"></div></div>');
+    showVer();
     S.music.start('lobby');
   }
   actions.newgame = function () { S.play('pop'); setupScreen(); S.music.start('lobby'); };
