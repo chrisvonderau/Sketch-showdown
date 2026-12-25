@@ -2059,6 +2059,8 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
   var prefs = store.get(PREF_KEY) || {};
   prefs.sound = prefs.sound !== false;
   prefs.voice = prefs.voice !== false;
+  // Captions-first (Dec 2026): host voice defaults off; one-time migration for existing saves.
+  if (!prefs.voiceOffV1) { prefs.voice = false; prefs.voiceOffV1 = true; }
   prefs.length = LENGTHS[prefs.length] ? prefs.length : 'standard';
   prefs.preset = prefs.preset || 'partners';
   if (!Array.isArray(prefs.teams) || prefs.teams.length < 3) prefs.teams = presetTeams(prefs.preset, 3);
@@ -2246,7 +2248,7 @@ h3.label { font-family: var(--f-sign); font-size: 13px; letter-spacing: .12em; c
   app.addEventListener('click', function (e) {
     S.unlock(); preloadVoice();
     try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (err) { /* older Safari */ }
-    if (!speechPrimed) {
+    if (!speechPrimed && prefs.voice) {
       // iOS only lets speech start from a tap; speak a silent word once so later host lines can play.
       speechPrimed = true;
       try { if (window.speechSynthesis && window.SpeechSynthesisUtterance) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } } catch (err) { /* none */ }
